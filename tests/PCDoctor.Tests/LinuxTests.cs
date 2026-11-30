@@ -7,6 +7,7 @@ using PCDoctor.Platform.Linux;
 namespace PCDoctor.Tests;
 
 /// <summary>The Linux / Steam Deck parts. Most read pretend /proc, /sys and Steam folders, so they run on any system.</summary>
+[Collection(nameof(LanguageCollection))] // one test switches language
 public sealed class LinuxTests : IDisposable
 {
     readonly string _root = Directory.CreateTempSubdirectory("pcdoctor-linux").FullName;
@@ -112,11 +113,17 @@ public sealed class LinuxTests : IDisposable
         Assert.Equal("kernel", events[0].Provider);
         Assert.Equal("critical", events[1].Level);
         Assert.Equal("hi", events[2].Message);
-        L.Current = AnswerLanguage.English;
-        Assert.Contains("graphics card", LinuxEvents.Explain(events[0].Message));
-        Assert.Contains("program crashed", LinuxEvents.Explain(events[1].Message));
-        Assert.Null(LinuxEvents.Explain("all is well"));
-        L.Current = AnswerLanguage.Danish;
+        try
+        {
+            L.Current = AnswerLanguage.English;
+            Assert.Contains("graphics card", LinuxEvents.Explain(events[0].Message));
+            Assert.Contains("program crashed", LinuxEvents.Explain(events[1].Message));
+            Assert.Null(LinuxEvents.Explain("all is well"));
+        }
+        finally
+        {
+            L.Current = AnswerLanguage.Danish;
+        }
     }
 
     /// <summary>A pretend home folder with Steam, a second library (memory card) and one Proton game that wrote a Unity log.</summary>

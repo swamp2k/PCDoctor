@@ -1,14 +1,15 @@
 # NOW
 
-**Doing:** Export button on the Live View / recording page (branch `claude/project-thread-cbzfkm`, draft pull request).
+**Doing:** Unified AI agent docs on branch `chore/unify-agent-docs` (not pushed or merged yet).
 
-**State:** (verified 2026-11-15)
-- Always-live Live View (PR #25) is merged.
-- New: an "Eksportér" (Export) button left of "Ask PC Doctor about the recording". It saves the recording on screen as a CSV file (one row per second, all measurements), using this PC's list separator and decimal mark so Excel opens it correctly; UTF-8 with byte order mark. Translated into all 5 languages. A test covers the CSV format.
-- Linux build: 222 tests pass, 8 Windows-only skipped. NOT seen on screen on Windows yet (waiting for CI and the owner).
+**State:** (verified 2026-11-30)
+- Always-live Live View (PR #25, `v1.0.53`) and CSV Export (PR #26, `v1.0.54`) are merged on `main` (`a50b39d`). Note: CSV export was not yet confirmed seen on screen on Windows in the 2026-11-15 entry.
+- `AGENTS.md` is now the single source of truth after fact-checking against `.github/workflows/build.yml`, `Directory.Build.props`, `PCDoctor.sln`, `README.md`, `src/`, and `tests/`.
+- `CLAUDE.md` now points to `@AGENTS.md` only, and `docs/AGENT_LOG.md` was created.
+- `dotnet` SDK is not installed in this Linux container, so `dotnet test` was NOT run in this session (only documentation files changed).
 
-**Next step:** Owner tries the CI exe (export a recording, open it in Excel) and approves the merge.
+**Next step:** Owner or supervisor reviews `chore/unify-agent-docs`, pushes/opens a PR to `main`, and lets CI (`.github/workflows/build.yml`) verify the build.
 
 **Blocked by:** Nothing.
 
-**Updated:** 2026-11-15
+**Updated:** 2026-11-30

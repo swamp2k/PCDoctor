@@ -19,7 +19,7 @@
                     </Border>
                 </Border>
 
-                <TextBlock Text="{app:Tr Vis mig hvad der driller, Show me what's going wrong, Visa mig vad som krånglar, Vis meg hva som er galt, Zeig mir was nicht stimmt}"
+                <TextBlock Text="{app:Tr Vis mig hvad der driller, Show me what’s going wrong, Visa mig vad som krånglar, Vis meg hva som er galt, Zeig mir was nicht stimmt}"
                            FontSize="28" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,0,0,10"/>
 
                 <TextBlock Text="{app:Tr 'Du behøver ikke forklare det. PC Doctor kigger med på din skærm og måler computeren, mens du prøver det.', 'No need to explain it. PC Doctor watches your screen and records what your PC is doing while you try it.', 'Du behöver inte förklara det. PC Doctor tittar på din skärm och mäter datorn medan du provar.', 'Du trenger ikke forklare det. PC Doctor ser på skjermen din og måler PC-en mens du prøver.', 'Du musst es nicht erklären. PC Doctor schaut auf deinen Bildschirm und misst den PC, während du es probierst.'}"

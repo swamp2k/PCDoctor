@@ -1,0 +1,35 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="using:PCDoctor.App"
+        x:Class="PCDoctor.App.WatchBarWindow"
+        Title="{app:Tr PC Doctor kigger med, PC Doctor is watching, PC Doctor tittar med, PC Doctor ser med, PC Doctor schaut zu}"
+        SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        CanResize="False"
+        SizeToContent="WidthAndHeight"
+        WindowStartupLocation="Manual">
+    <Border x:Name="PillBorder"
+            Background="#EE0F141D"
+            BorderBrush="#303D55"
+            BorderThickness="1"
+            CornerRadius="999"
+            Padding="16,8,8,8"
+            Margin="8">
+        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+            <Ellipse Width="10" Height="10" Fill="{StaticResource RedBrush}" VerticalAlignment="Center"/>
+            <TextBlock Text="{app:Tr PC Doctor kigger med, PC Doctor is watching, PC Doctor tittar med, PC Doctor ser med, PC Doctor schaut zu}"
+                       FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <TextBlock x:Name="TimerText" Text="0:00" Classes="muted" FontSize="13" VerticalAlignment="Center"/>
+            <Border Width="1" Height="20" Background="{StaticResource LineBrush}"/>
+            <Button x:Name="HappenedButton" Classes="accent"
+                    CornerRadius="999" Padding="14,6" FontSize="13" FontWeight="Bold"
+                    Content="{app:Tr Det skete, It happened, Det hände, Det skjedde, Es ist passiert}"/>
+            <Button x:Name="StopButton"
+                    CornerRadius="999" Padding="12,6" FontSize="13"
+                    Content="{app:Tr Stop, Stop, Stopp, Stopp, Stopp}"/>
+        </StackPanel>
+    </Border>
+</Window>

@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     readonly SessionStore? _store = Services.OpenHistory();
     long? _sessionId;
     CancellationTokenSource? _running;
+    ShowMePage? _showMePage;
     DiagnosticsPage? _diagnosticsPage;
     RecordingPage? _stutterPage, _recordingPage;
     HistoryPage? _historyPage;
@@ -84,6 +85,7 @@ public partial class MainWindow : Window
         FaultDismissButton.Click += (_, _) => DismissFaults();
         Opened += (_, _) => FillSmallScreen();
         NewChatButton.Click += (_, _) => NewConversation();
+        ShowMeNavButton.Click += (_, _) => ShowPage(_showMePage ??= NewShowMePage(), ShowMeNavButton);
         ChatNavButton.Click += (_, _) => ShowPage(ChatPage, ChatNavButton);
         RecordButton.Click += (_, _) => ShowPage(_recordingPage ??= NewRecordingPage(gameMode: false), RecordButton);
         StutterButton.Click += (_, _) => ShowPage(_stutterPage ??= NewRecordingPage(gameMode: true), StutterButton);
@@ -123,10 +125,12 @@ public partial class MainWindow : Window
         Closing += (_, _) =>
         {
             _gaugeTimer.Stop();
+            _showMePage?.Shutdown();
             _diagnosticsPage?.Shutdown();
             _stutterPage?.Shutdown();
             _recordingPage?.Shutdown();
         };
+        ShowPage(_showMePage ??= NewShowMePage(), ShowMeNavButton);
     }
 
     /// <summary>Shows one page and marks its sidebar button. Pages are kept, so a recording keeps going while you chat.</summary>
@@ -136,8 +140,95 @@ public partial class MainWindow : Window
             PageHost.Children.Add(page);
         foreach (var child in PageHost.Children)
             child.IsVisible = child == page;
-        foreach (var button in new[] { ChatNavButton, DiagnosticsButton, StutterButton, RecordButton, LogReviewButton, HistoryButton })
+        foreach (var button in new[] { ShowMeNavButton, ChatNavButton, DiagnosticsButton, StutterButton, RecordButton, LogReviewButton, HistoryButton })
             button.Classes.Set("active", button == nav);
+    }
+
+    ShowMePage NewShowMePage() => new(
+        Services.CreatePerfSampler,
+        Services.CreateScreenCapture,
+        AnalyzeWatchAsync,
+        () => ShowPage(ChatPage, ChatNavButton),
+        hidden =>
+        {
+            WindowState = hidden ? WindowState.Minimized : WindowState.Normal;
+            if (!hidden)
+                Activate();
+        });
+
+    /// <summary>Sends a completed "Show me" session (screenshots + flight recorder) through the normal agent loop.</summary>
+    async Task<string?> AnalyzeWatchAsync(WatchSessionResult result, Action<string> onStatus, CancellationToken ct)
+    {
+        if (_running is not null)
+            return null;
+
+        string? key = _secrets.Read();
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            KeyBanner.IsVisible = true;
+            await OpenSettingsAsync();
+            return null;
+        }
+
+        NewConversation();
+        var summary = result.Recording.Samples.Count > 0 ? PerfSummary.From(result.Recording) : null;
+        string prompt = WatchPromptBuilder.Build(result, summary);
+        string title = string.IsNullOrWhiteSpace(result.PrimaryWindow)
+            ? L.T("Vis mig-optagelse", "Show me recording", "Visa mig-inspelning", "Vis meg-opptak", "Zeig-mir-Aufnahme")
+            : L.T($"Vis mig: {result.PrimaryWindow}", $"Show me: {result.PrimaryWindow}",
+                  $"Visa mig: {result.PrimaryWindow}", $"Vis meg: {result.PrimaryWindow}", $"Zeig mir: {result.PrimaryWindow}");
+
+        StartSession(title);
+        var model = new AnthropicChatModel(key, _settings);
+        long? sessionId = _sessionId;
+        model.Exchanged = x => SaveToHistory(store => store.AddApiCall(sessionId!.Value, x), sessionId);
+        _model = model;
+        var invoker = new ToolInvoker(_tools, _settings, () => _mode, ApproveAsync);
+        _loop = new AgentLoop(_model, invoker, _settings);
+
+        OnAgentEvent(new AgentEvent(AgentEventKind.UserMessage, title));
+
+        _running = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        SetRunning(true);
+        var answer = new System.Text.StringBuilder();
+        string? error = null;
+        try
+        {
+            var loop = _loop;
+            var runCt = _running.Token;
+            await Task.Run(() => loop.RunAsync(prompt, result.KeyFrames, e =>
+            {
+                if (e.Kind == AgentEventKind.AssistantMessage)
+                {
+                    if (answer.Length > 0) answer.AppendLine().AppendLine();
+                    answer.Append(e.Title);
+                }
+                else if (e.Kind == AgentEventKind.ToolStarted)
+                {
+                    onStatus(e.Title);
+                }
+                else if (e.Kind == AgentEventKind.Error)
+                {
+                    error = e.Title;
+                }
+                Dispatcher.UIThread.Post(() => OnAgentEvent(e));
+            }, runCt));
+        }
+        catch (Exception ex)
+        {
+            error = L.T("Uventet fejl.", "Unexpected error.", "Oväntat fel.", "Uventet feil.", "Unerwarteter Fehler.");
+            OnAgentEvent(new AgentEvent(AgentEventKind.Error, error, ex.ToString()));
+        }
+        finally
+        {
+            _running.Dispose();
+            _running = null;
+            SetRunning(false);
+        }
+
+        if (ct.IsCancellationRequested)
+            return null;
+        return answer.Length > 0 ? answer.ToString() : error;
     }
 
     RecordingPage NewRecordingPage(bool gameMode) =>

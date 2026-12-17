@@ -1,0 +1,135 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:PCDoctor.App"
+             x:Class="PCDoctor.App.ShowMePage">
+    <Panel Margin="28,24">
+
+        <!-- 1. Entry state: one unmistakable action -->
+        <Grid x:Name="EntryPanel" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="560">
+            <StackPanel Spacing="0" HorizontalAlignment="Center">
+                <Border Width="68" Height="68" CornerRadius="20"
+                        Background="{StaticResource CardBrush}"
+                        BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                        HorizontalAlignment="Center" Margin="0,0,0,22">
+                    <Border Width="30" Height="30" CornerRadius="999"
+                            BorderBrush="{StaticResource AccentBrush}" BorderThickness="3"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Ellipse Width="10" Height="10" Fill="{StaticResource AccentBrush}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </Border>
+
+                <TextBlock Text="{app:Tr Vis mig hvad der driller, Show me what's going wrong, Visa mig vad som krånglar, Vis meg hva som er galt, Zeig mir was nicht stimmt}"
+                           FontSize="28" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,0,0,10"/>
+
+                <TextBlock Text="{app:Tr 'Du behøver ikke forklare det. PC Doctor kigger med på din skærm og måler computeren, mens du prøver det.', 'No need to explain it. PC Doctor watches your screen and records what your PC is doing while you try it.', 'Du behöver inte förklara det. PC Doctor tittar på din skärm och mäter datorn medan du provar.', 'Du trenger ikke forklare det. PC Doctor ser på skjermen din og måler PC-en mens du prøver.', 'Du musst es nicht erklären. PC Doctor schaut auf deinen Bildschirm und misst den PC, während du es probierst.'}"
+                           Classes="muted" FontSize="14" TextWrapping="Wrap" TextAlignment="Center"
+                           MaxWidth="440" HorizontalAlignment="Center" Margin="0,0,0,28"/>
+
+                <Button x:Name="WatchButton" Classes="accent" HorizontalAlignment="Center"
+                        Padding="28,14" CornerRadius="12" FontSize="16" FontWeight="Bold">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Ellipse Width="10" Height="10" Fill="{StaticResource OnAccentBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{app:Tr Se min skærm, Watch my screen, Titta på min skärm, Se skjermen min, Meinen Bildschirm ansehen}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <UniformGrid Columns="3" ColumnSpacing="12" Margin="0,38,0,0">
+                    <Border Classes="card" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="1" Foreground="{StaticResource AccentBrush}" FontWeight="Bold" FontSize="12"/>
+                            <TextBlock Text="{app:Tr Start visning, Start watching, Börja titta, Start visning, Zuschauen starten}" FontWeight="SemiBold" FontSize="13"/>
+                            <TextBlock Text="{app:Tr 'Vinduet skjules og efterlader en lille bjælke øverst.', 'This window hides and leaves a small bar at the top.', 'Fönstret döljs och lämnar en liten rad längst upp.', 'Vinduet skjules og legger igjen en liten linje øverst.', 'Das Fenster wird ausgeblendet und lässt oben eine kleine Leiste.'}"
+                                       Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="2" Foreground="{StaticResource AccentBrush}" FontWeight="Bold" FontSize="12"/>
+                            <TextBlock Text="{app:Tr Gør det der driller, Do the broken thing, Gör det som krånglar, Gjør det som feiler, Mach das was klemmt}" FontWeight="SemiBold" FontSize="13"/>
+                            <TextBlock Text="{app:Tr 'Åbn Roblox, start Minecraft, eller vis når det hakker.', 'Open Roblox, load Minecraft, or show the lag.', 'Öppna Roblox, starta Minecraft eller visa när det hackar.', 'Åpne Roblox, start Minecraft eller vis når det hakker.', 'Öffne Roblox, starte Minecraft oder zeig das Ruckeln.'}"
+                                       Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="3" Foreground="{StaticResource AccentBrush}" FontWeight="Bold" FontSize="12"/>
+                            <TextBlock Text="{app:Tr 'Klik på Det skete', 'Click It happened', 'Klicka på Det hände', 'Klikk på Det skjedde', 'Klicke auf Es ist passiert'}" FontWeight="SemiBold" FontSize="13"/>
+                            <TextBlock Text="{app:Tr 'PC Doctor spoler tilbage og forklarer, hvad der gik galt.', 'PC Doctor rewinds the moment and tells you why.', 'PC Doctor spolar tillbaka och berättar varför.', 'PC Doctor spoler tilbake og forteller hvorfor.', 'PC Doctor spult zurück und erklärt dir warum.'}"
+                                       Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <TextBlock Text="{app:Tr 'Kigger kun mens bjælken er synlig. Stopper automatisk efter 5 minutter og gemmer ingen billeder på disken.', 'Only watches while the top bar is visible. Stops automatically after 5 minutes and never saves screenshots to disk.', 'Tittar bara medan raden syns. Stoppar automatiskt efter 5 minuter och sparar inga bilder på disken.', 'Ser bare mens linjen er synlig. Stopper automatisk etter 5 minutter og lagrer ingen bilder på disken.', 'Schaut nur zu, solange die Leiste sichtbar ist. Stoppt automatisch nach 5 Minuten und speichert keine Bilder auf der Festplatte.'}"
+                           Classes="muted" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"
+                           TextWrapping="Wrap" Margin="0,22,0,0"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- 2. Analyzing state -->
+        <StackPanel x:Name="BusyPanel" IsVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="14" MaxWidth="460">
+            <TextBlock Text="{app:Tr PC Doctor gennemgår det du viste …, PC Doctor is reviewing what you showed …, PC Doctor går igenom det du visade …, PC Doctor går gjennom det du viste …, PC Doctor prüft was du gezeigt hast …}"
+                       FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+            <TextBlock x:Name="BusyStatusText" Classes="muted" FontSize="13" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+            <Button x:Name="CancelAnalysisButton" HorizontalAlignment="Center" Margin="0,8,0,0"
+                    Content="{app:Tr Stop, Stop, Stopp, Stopp, Stopp}"/>
+        </StackPanel>
+
+        <!-- 3. Case Card reveal -->
+        <ScrollViewer x:Name="CasePanel" IsVisible="False">
+            <StackPanel Spacing="16" MaxWidth="860" HorizontalAlignment="Stretch">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="SessionMetaText" Classes="muted" FontSize="13" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" x:Name="WatchAgainTopButton"
+                            Content="{app:Tr Se igen, Watch again, Titta igen, Se igjen, Nochmal zeigen}"/>
+                </Grid>
+
+                <Border Classes="card" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="22">
+                    <StackPanel Spacing="18">
+                        <app:MarkdownText x:Name="VerdictText"/>
+
+                        <StackPanel x:Name="FilmstripSection" Spacing="8">
+                            <TextBlock Classes="label" Text="{app:Tr ØJEBLIKSBILLEDER, INSTANT REPLAY, ÖGONBLICKSBILDER, ØYEBLIKKSBILDER, AUFNAHME-MOMENTE}"/>
+                            <ItemsControl x:Name="FilmstripList">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="app:WatchFrameTile">
+                                        <Border Background="{StaticResource PageBrush}"
+                                                BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                                                CornerRadius="10" Margin="0,0,10,10" Width="240" ClipToBounds="True">
+                                            <StackPanel>
+                                                <Image Source="{Binding Thumbnail}" Height="135" Stretch="UniformToFill"/>
+                                                <StackPanel Padding="10,8" Spacing="2">
+                                                    <TextBlock Text="{Binding TimeLabel}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
+                                                    <TextBlock Text="{Binding Caption}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button x:Name="ContinueChatButton" Classes="accent"
+                                    Content="{app:Tr Fortsæt i samtalen, Ask a follow-up, Fortsätt i samtalet, Fortsett i samtalen, Im Chat weiterfragen}"/>
+                            <Button x:Name="WatchAgainButton"
+                                    Content="{app:Tr Vis noget andet, Watch again, Visa något annat, Vis noe annet, Etwas anderes zeigen}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Expander HorizontalAlignment="Stretch"
+                          Header="{app:Tr Se hvad PC Doctor så (flight recorder og målinger), See what PC Doctor saw (flight recorder &amp; metrics), Se vad PC Doctor såg (flight recorder och mätvärden), Se hva PC Doctor så (flight recorder og målinger), Sehen was PC Doctor erkannt hat (Flight Recorder &amp; Messwerte)}">
+                    <SelectableTextBlock x:Name="TechDetailsText" Classes="muted" TextWrapping="Wrap"
+                                         FontFamily="Consolas,Menlo,monospace" FontSize="12" Margin="4"/>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+    </Panel>
+</UserControl>

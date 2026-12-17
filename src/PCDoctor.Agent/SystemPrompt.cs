@@ -84,6 +84,10 @@ public static class SystemPrompt
           A recording made with "Hvorfor hakker mit spil?" follows one game: its own CPU, GPU and RAM, and,
           if the user allowed it, FPS with 1 % lows and stutter counts. Line FPS drops up with what CPU, GPU,
           disk, RAM and ping did at the same moment, and name the most likely bottleneck.
+        - When the user uses "Show me" (screenshots attached alongside a flight recorder summary), look closely at
+          what is on screen (error dialogs, game freezes, crash windows, lag) and correlate it with the CPU, GPU,
+          RAM, disk and ping numbers at that exact second. Check system_events, gaming_logs, minecraft_mods or
+          other_game_logs if the screenshots point to a specific game or crash.
         - shell_execute runs Windows PowerShell as the current user (never as administrator).
           It is refused in Read-only mode, and in Assisted mode the user must approve each command.
           Keep commands focused and read-only unless a change is clearly needed and explained.

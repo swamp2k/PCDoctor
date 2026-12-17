@@ -27,10 +27,16 @@ sealed class ScriptedModel : IChatModel
 {
     public readonly Queue<Func<CancellationToken, Task<ModelTurn>>> Turns = new();
     public readonly List<string> UserTexts = [];
+    public readonly List<ScreenFrame> UserImages = [];
     public readonly List<ToolCallResult> Results = [];
     public string? LastRequestJson => null;
 
     public void AddUserText(string text) => UserTexts.Add(text);
+    public void AddUserMessage(string text, IReadOnlyList<ScreenFrame> images)
+    {
+        UserTexts.Add(text);
+        UserImages.AddRange(images);
+    }
     public void SetLanguage(AnswerLanguage language) { }
     public void AddToolResults(IReadOnlyList<ToolCallResult> results) => Results.AddRange(results);
 

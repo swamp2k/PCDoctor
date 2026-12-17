@@ -31,9 +31,15 @@ public sealed class AgentLoop
         "Kunde inte ansluta till Anthropic. Kontrollera internetanslutningen.", "Kunne ikke koble til Anthropic. Sjekk internettforbindelsen.",
         "Keine Verbindung zu Anthropic. Prüfe die Internetverbindung.");
 
-    public async Task RunAsync(string question, Action<AgentEvent> report, CancellationToken ct)
+    public Task RunAsync(string question, Action<AgentEvent> report, CancellationToken ct) =>
+        RunAsync(question, [], report, ct);
+
+    public async Task RunAsync(string question, IReadOnlyList<ScreenFrame> images, Action<AgentEvent> report, CancellationToken ct)
     {
-        _model.AddUserText(question);
+        if (images.Count > 0)
+            _model.AddUserMessage(question, images);
+        else
+            _model.AddUserText(question);
         try
         {
             for (int i = 0; i < _settings.MaxIterations; i++)

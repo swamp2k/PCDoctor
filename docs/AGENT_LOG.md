@@ -23,3 +23,19 @@
   - Reverted `NOW.md` to the `main` version so the project bookmark is preserved (supersedes the `NOW.md` update noted above).
 - **Gotchas/Decisions:** Applied after owner review; documentation only.
 - **Next steps:** Review and merge `chore/unify-agent-docs`.
+
+## 2026-12-17 — "Show me" screen-watching mode
+- **Agent used:** Gemini 4 Neon (Medium) (with Joe, John, and Greg personas)
+- **Summary of changes:**
+  - Created visual mocks for the 3-stage "Show me" flow on the Design Canvas (`design/show-me-flow/`).
+  - Added `src/PCDoctor.Core/ScreenWatch.cs` (`ScreenFrame`, `IScreenCapture`, `WatchSession`, `WatchFrameSelector`, `WatchPromptBuilder`).
+  - Added `WindowsScreenCapture` (`src/PCDoctor.Platform.Windows/WindowsScreenCapture.cs`, adding `System.Drawing.Common` `10.0.13`) and `LinuxScreenCapture` (`src/PCDoctor.Platform.Linux/LinuxScreenCapture.cs`).
+  - Extended `IChatModel`, `AnthropicChatModel`, `AgentLoop`, and `SystemPrompt` with vision (`ImageBlockParam`) support and automatic base64 image redaction in `SafeSerialize` so `SessionStore` / `LastRequestJson` stay small.
+  - Added `WatchBarWindow` (topmost floating pill) and `ShowMePage` (entry screen, analyzing state, Case Card with Instant Replay filmstrip and collapsed flight-recorder drawer), wired as the default landing page in `MainWindow`, localized in all 5 languages.
+  - Folded **Log Review** (drag-and-drop / Attach log file button + chip in Chat) and **Record performance** (inline Record/Stop button + chip in Chat) into `MainWindow` Chat, removing their separate sidebar tabs and unused `LogReviewPage` while keeping **Diagnostics** and **Live View**.
+  - Added unit tests in `tests/PCDoctor.Tests/ScreenWatchTests.cs` and verified AXAML XML + localization rules via Python script.
+- **Gotchas / Decisions:**
+  - Manual start only (not always-on dashcam) with a 5-minute auto-stop cap and in-memory-only 60s ring buffer (30 frames max) for privacy and low RAM use.
+  - Exclusive fullscreen DirectX games may capture as black under GDI `BitBlt` (borderless windowed works); Linux/Wayland degrades gracefully to metrics-only if `grim`/`scrot` is unavailable.
+  - `dotnet` SDK is not installed in this container; CI on the PR verifies compilation, tests, and `xvfb-run` startup.
+- **Next steps:** Check CI results on the PR, fix any build/test issues if flagged, and have the owner try the Windows CI artifact.

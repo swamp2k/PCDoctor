@@ -34,7 +34,13 @@
                 </Border>
 
                 <StackPanel Spacing="4">
-                    <Button x:Name="ChatNavButton" Classes="nav active">
+                    <Button x:Name="ShowMeNavButton" Classes="nav active" ToolTip.Tip="{app:Tr 'Vis problemet på din skærm i stedet for at forklare det', 'Show the problem on your screen instead of explaining it', 'Visa problemet på din skärm istället för att förklara det', 'Vis problemet på skjermen i stedet for å forklare det', 'Zeige das Problem auf deinem Bildschirm statt es zu erklären'}">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <app:Icon Data="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"/>
+                            <TextBlock Text="{app:Tr Vis mig, Show me, Visa mig, Vis meg, Zeig mir}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ChatNavButton" Classes="nav">
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <app:Icon Data="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>
                             <TextBlock Text="{app:Tr Samtale, Chat, Samtal, Samtale, Chat}"/>
@@ -50,18 +56,6 @@
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <app:Icon Data="M6 7h12a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4v-3a4 4 0 0 1 4-4z M7 11v3 M5.5 12.5h3 M15.5 12h.01 M18 14h.01"/>
                             <TextBlock Text="{app:Tr Live View, Live View, Live View, Live View, Live View}"/>
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="RecordButton" Classes="nav" ToolTip.Tip="{app:Tr 'Optag CPU, grafikkort, RAM og disk, mens du bruger PC’en', 'Record CPU, graphics card, RAM and disk while you use the PC', 'Spela in CPU, grafikkort, RAM och disk medan du använder datorn', 'Ta opp CPU, skjermkort, RAM og disk mens du bruker PC-en', 'CPU, Grafikkarte, RAM und Festplatte aufzeichnen, während du den PC benutzt'}">
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <app:Icon Data="M3 3v18h18 M7 15l4-4 3 3 5-6"/>
-                            <TextBlock Text="{app:Tr Optag ydelse, Record performance, Spela in prestanda, Ta opp ytelse, Leistung aufzeichnen}"/>
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="LogReviewButton" Classes="nav" ToolTip.Tip="{app:Tr 'Få en logfil gennemgået uden at sende det hele til AI’en', 'Have a log file reviewed without sending all of it to the AI', 'Få en loggfil granskad utan att skicka allt till AI:n', 'Få en loggfil gjennomgått uten å sende alt til AI-en', 'Eine Logdatei prüfen lassen, ohne alles an die KI zu senden'}">
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <app:Icon Data="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6 M9 17h6"/>
-                            <TextBlock Text="{app:Tr Log Review, Log Review, Log Review, Log Review, Log Review}"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="HistoryButton" Classes="nav" ToolTip.Tip="{app:Tr 'Tidligere samtaler, og hvad der blev sendt til AI’en', 'Earlier chats, and what was sent to the AI', 'Tidigare samtal och vad som skickades till AI:n', 'Tidligere samtaler, og hva som ble sendt til AI-en', 'Frühere Chats und was an die KI gesendet wurde'}">
@@ -88,7 +82,7 @@
 
         <!-- The pages. The chat is here; the other pages are added in code the first time they are opened. -->
         <Panel x:Name="PageHost">
-            <DockPanel x:Name="ChatPage" Margin="24,20">
+            <DockPanel x:Name="ChatPage" Margin="24,20" DragDrop.AllowDrop="True">
 
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,16">
                     <TextBlock Classes="h1" Text="{app:Tr Samtale, Chat, Samtal, Samtale, Chat}" VerticalAlignment="Center"/>
@@ -136,17 +130,49 @@
                     </DockPanel>
                 </Border>
 
-                <!-- Input -->
+                <!-- Input & attachments (drop a log file or record performance directly into chat) -->
                 <TextBlock DockPanel.Dock="Bottom" x:Name="StatusText" Classes="muted" FontSize="12" Margin="4,8,0,0"/>
                 <Border DockPanel.Dock="Bottom" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
-                        CornerRadius="14" Padding="6" Margin="0,12,0,0">
-                    <Grid ColumnDefinitions="*,Auto,Auto">
-                        <TextBox Grid.Column="0" x:Name="InputBox" Classes="bare" PlaceholderText="{app:Tr Beskriv problemet …, Describe the problem …, Beskriv problemet …, Beskriv problemet …, Beschreibe das Problem …}"
+                        CornerRadius="14" Padding="6" Margin="0,10,0,0">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+                        <Button Grid.Column="0" x:Name="AttachLogButton" Classes="quiet" Padding="10,8" Margin="0,0,4,0"
+                                ToolTip.Tip="{app:Tr 'Vedhæft en logfil (eller træk filen ind i chatten)', 'Attach a log file (or drag and drop it onto chat)', 'Bifoga en loggfil (eller dra den till chatten)', 'Legg ved en loggfil (eller dra den inn i chatten)', 'Logdatei anhängen (oder in den Chat ziehen)'}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <app:Icon Data="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6 M9 17h6" Width="15" Height="15"/>
+                                <TextBlock Text="{app:Tr Logfil, Log file, Loggfil, Loggfil, Logdatei}" FontSize="12"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="1" x:Name="ChatRecordButton" Classes="quiet" Padding="10,8" Margin="0,0,6,0"
+                                ToolTip.Tip="{app:Tr 'Optag CPU, grafikkort, RAM og disk og brug det i chatten', 'Record CPU, graphics card, RAM and disk to use in chat', 'Spela in CPU, grafikkort, RAM och disk för att använda i chatten', 'Ta opp CPU, skjermkort, RAM og disk for bruk i chatten', 'CPU, Grafikkarte, RAM und Festplatte für den Chat aufzeichnen'}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Ellipse x:Name="ChatRecordDot" Width="8" Height="8" Fill="{StaticResource RedBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="ChatRecordText" Text="{app:Tr Optag, Record, Spela in, Ta opp, Aufzeichnen}" FontSize="12"/>
+                            </StackPanel>
+                        </Button>
+                        <TextBox Grid.Column="2" x:Name="InputBox" Classes="bare" PlaceholderText="{app:Tr 'Beskriv problemet, eller træk en logfil ind …', 'Describe the problem, or drop a log file here …', 'Beskriv problemet, eller dra in en loggfil …', 'Beskriv problemet, eller dra inn en loggfil …', 'Beschreibe das Problem oder ziehe eine Logdatei hierher …'}"
                                  AcceptsReturn="False" TextWrapping="Wrap" MaxHeight="120" VerticalContentAlignment="Center"/>
-                        <Button Grid.Column="1" x:Name="SendButton" Classes="accent" Content="{app:Tr Start, Start, Starta, Start, Start}" MinWidth="90" Margin="6,0,0,0"/>
-                        <Button Grid.Column="2" x:Name="StopButton" Content="{app:Tr Stop, Stop, Stopp, Stopp, Stopp}" MinWidth="80" Margin="6,0,0,0" IsEnabled="False"/>
+                        <Button Grid.Column="3" x:Name="SendButton" Classes="accent" Content="{app:Tr Start, Start, Starta, Start, Start}" MinWidth="90" Margin="6,0,0,0"/>
+                        <Button Grid.Column="4" x:Name="StopButton" Content="{app:Tr Stop, Stop, Stopp, Stopp, Stopp}" MinWidth="80" Margin="6,0,0,0" IsEnabled="False"/>
                     </Grid>
                 </Border>
+                <WrapPanel DockPanel.Dock="Bottom" x:Name="AttachmentBar" Orientation="Horizontal" Margin="2,8,2,0" IsVisible="False">
+                    <Border x:Name="LogChip" IsVisible="False" Background="{StaticResource CardHighBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                            CornerRadius="10" Padding="10,6" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <app:Icon Data="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5" Width="14" Height="14" Foreground="{StaticResource AccentBrush}"/>
+                            <TextBlock x:Name="LogChipText" FontSize="12" VerticalAlignment="Center"/>
+                            <Button x:Name="ClearLogButton" Classes="quiet" Padding="4,1" FontSize="12" Content="×"/>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="RecChip" IsVisible="False" Background="{StaticResource CardHighBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                            CornerRadius="10" Padding="10,6" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <app:Icon Data="M3 3v18h18 M7 15l4-4 3 3 5-6" Width="14" Height="14" Foreground="{StaticResource GreenBrush}"/>
+                            <TextBlock x:Name="RecChipText" FontSize="12" VerticalAlignment="Center"/>
+                            <Button x:Name="ClearRecButton" Classes="quiet" Padding="4,1" FontSize="12" Content="×"/>
+                        </StackPanel>
+                    </Border>
+                </WrapPanel>
 
                 <!-- Chat (left) and what PC Doctor checked (right) -->
                 <Grid ColumnDefinitions="*,12,280">

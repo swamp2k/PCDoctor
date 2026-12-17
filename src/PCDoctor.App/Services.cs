@@ -62,6 +62,12 @@ static class Services
         : OperatingSystem.IsLinux() ? new LinuxPerfSampler()
         : null;
 
+    /// <summary>Captures scaled screenshots for "Show me" sessions. Returns null on unsupported systems.</summary>
+    public static IScreenCapture? CreateScreenCapture() =>
+        OperatingSystem.IsWindows() ? new WindowsScreenCapture()
+        : OperatingSystem.IsLinux() ? new LinuxScreenCapture()
+        : null;
+
     /// <summary>
     /// Starts FPS measuring for a game (Windows asks for administrator rights). Returns how to stop it and get the result,
     /// or why it did not start.

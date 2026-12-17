@@ -104,7 +104,7 @@
                                                 CornerRadius="10" Margin="0,0,10,10" Width="240" ClipToBounds="True">
                                             <StackPanel>
                                                 <Image Source="{Binding Thumbnail}" Height="135" Stretch="UniformToFill"/>
-                                                <StackPanel Padding="10,8" Spacing="2">
+                                                <StackPanel Margin="10,8" Spacing="2">
                                                     <TextBlock Text="{Binding TimeLabel}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
                                                     <TextBlock Text="{Binding Caption}" FontSize="12" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>

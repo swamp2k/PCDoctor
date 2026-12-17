@@ -7,6 +7,7 @@
 - Added vision (`ImageBlockParam` + base64 redaction in `ApiExchange`/`LastRequestJson`) to `IChatModel` / `AnthropicChatModel` / `AgentLoop`.
 - Added `WindowsScreenCapture` (`System.Drawing.Common` GDI capture + foreground window title) and `LinuxScreenCapture` (graceful fallback via `grim`/`scrot` or metrics-only).
 - Added unit tests in `tests/PCDoctor.Tests/ScreenWatchTests.cs` and localized all new UI strings in all 5 languages.
+- Wrapped **Log Review** (drag-and-drop or attach a log file directly onto Chat) and **Record performance** (inline Record/Stop toggle in Chat that attaches the saved recording as a chip) into **Chat**, removing their standalone sidebar tabs while keeping **Diagnostics** and **Live View**.
 - `dotnet` SDK is not installed in this container; relying on GitHub Actions CI (`.github/workflows/build.yml`) to verify Windows & Linux builds, tests, and `xvfb-run` startup.
 
 **Next step:** Verify CI passes on the PR, then test the Windows build from CI on a real PC (try "Watch my screen" with Roblox/Minecraft) and merge if happy.

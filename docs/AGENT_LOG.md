@@ -32,6 +32,7 @@
   - Added `WindowsScreenCapture` (`src/PCDoctor.Platform.Windows/WindowsScreenCapture.cs`, adding `System.Drawing.Common` `10.0.13`) and `LinuxScreenCapture` (`src/PCDoctor.Platform.Linux/LinuxScreenCapture.cs`).
   - Extended `IChatModel`, `AnthropicChatModel`, `AgentLoop`, and `SystemPrompt` with vision (`ImageBlockParam`) support and automatic base64 image redaction in `SafeSerialize` so `SessionStore` / `LastRequestJson` stay small.
   - Added `WatchBarWindow` (topmost floating pill) and `ShowMePage` (entry screen, analyzing state, Case Card with Instant Replay filmstrip and collapsed flight-recorder drawer), wired as the default landing page in `MainWindow`, localized in all 5 languages.
+  - Folded **Log Review** (drag-and-drop / Attach log file button + chip in Chat) and **Record performance** (inline Record/Stop button + chip in Chat) into `MainWindow` Chat, removing their separate sidebar tabs and unused `LogReviewPage` while keeping **Diagnostics** and **Live View**.
   - Added unit tests in `tests/PCDoctor.Tests/ScreenWatchTests.cs` and verified AXAML XML + localization rules via Python script.
 - **Gotchas / Decisions:**
   - Manual start only (not always-on dashcam) with a 5-minute auto-stop cap and in-memory-only 60s ring buffer (30 frames max) for privacy and low RAM use.

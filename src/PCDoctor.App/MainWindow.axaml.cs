@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using PCDoctor.Agent;
 using PCDoctor.Core;
@@ -33,11 +34,13 @@ public partial class MainWindow : Window
     readonly SessionStore? _store = Services.OpenHistory();
     long? _sessionId;
     CancellationTokenSource? _running;
+    CancellationTokenSource? _chatRecordingCts;
+    PerfRecording? _attachedRecording;
+    bool _hasAttachedLog;
     ShowMePage? _showMePage;
     DiagnosticsPage? _diagnosticsPage;
-    RecordingPage? _stutterPage, _recordingPage;
+    RecordingPage? _stutterPage;
     HistoryPage? _historyPage;
-    LogReviewPage? _logReviewPage;
     readonly IPerfSampler? _gaugeSampler = Services.CreatePerfSampler();
     readonly DispatcherTimer _gaugeTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     bool _sampling;
@@ -87,15 +90,23 @@ public partial class MainWindow : Window
         NewChatButton.Click += (_, _) => NewConversation();
         ShowMeNavButton.Click += (_, _) => ShowPage(_showMePage ??= NewShowMePage(), ShowMeNavButton);
         ChatNavButton.Click += (_, _) => ShowPage(ChatPage, ChatNavButton);
-        RecordButton.Click += (_, _) => ShowPage(_recordingPage ??= NewRecordingPage(gameMode: false), RecordButton);
         StutterButton.Click += (_, _) => ShowPage(_stutterPage ??= NewRecordingPage(gameMode: true), StutterButton);
         DiagnosticsButton.Click += (_, _) => ShowPage(_diagnosticsPage ??= new DiagnosticsPage(_tools, Ask), DiagnosticsButton);
-        LogReviewButton.Click += (_, _) => ShowPage(_logReviewPage ??= new LogReviewPage(_logSelection, Ask), LogReviewButton);
         HistoryButton.Click += (_, _) =>
         {
             ShowPage(_historyPage ??= new HistoryPage(_store), HistoryButton);
             _historyPage.Reload();
         };
+        AttachLogButton.Click += async (_, _) => await PickLogFileAsync();
+        ChatRecordButton.Click += async (_, _) => await ToggleChatRecordingAsync();
+        ClearLogButton.Click += (_, _) => ClearAttachedLog();
+        ClearRecButton.Click += (_, _) => ClearAttachedRecording();
+        ChatPage.AddHandler(DragDrop.DropEvent, async (_, e) =>
+        {
+            var file = e.DataTransfer.TryGetFiles()?.FirstOrDefault();
+            if (file?.TryGetLocalPath() is { } path)
+                await AttachLogFileAsync(path);
+        });
         ShowRequestButton.Click += async (_, _) =>
             await new TextWindow(
                 L.T("Seneste API-forespørgsel (hemmeligheder skjult)", "Latest API request (secrets hidden)", "Senaste API-förfrågan (hemligheter dolda)",
@@ -125,10 +136,10 @@ public partial class MainWindow : Window
         Closing += (_, _) =>
         {
             _gaugeTimer.Stop();
+            _chatRecordingCts?.Cancel();
             _showMePage?.Shutdown();
             _diagnosticsPage?.Shutdown();
             _stutterPage?.Shutdown();
-            _recordingPage?.Shutdown();
         };
         ShowPage(_showMePage ??= NewShowMePage(), ShowMeNavButton);
     }
@@ -140,7 +151,7 @@ public partial class MainWindow : Window
             PageHost.Children.Add(page);
         foreach (var child in PageHost.Children)
             child.IsVisible = child == page;
-        foreach (var button in new[] { ShowMeNavButton, ChatNavButton, DiagnosticsButton, StutterButton, RecordButton, LogReviewButton, HistoryButton })
+        foreach (var button in new[] { ShowMeNavButton, ChatNavButton, DiagnosticsButton, StutterButton, HistoryButton })
             button.Classes.Set("active", button == nav);
     }
 
@@ -341,8 +352,8 @@ public partial class MainWindow : Window
 
     async Task SendAsync()
     {
-        string question = InputBox.Text?.Trim() ?? "";
-        if (question.Length == 0 || _running is not null)
+        string typed = InputBox.Text?.Trim() ?? "";
+        if ((typed.Length == 0 && !_hasAttachedLog && _attachedRecording is null) || _running is not null)
             return;
 
         string? key = _secrets.Read();
@@ -353,8 +364,11 @@ public partial class MainWindow : Window
             return;
         }
 
+        string question = BuildChatQuestion(typed);
+        string display = typed.Length > 0 ? typed : question;
+
         if (_sessionId is null)
-            StartSession(question);
+            StartSession(display);
 
         if (_loop is null)
         {
@@ -367,7 +381,9 @@ public partial class MainWindow : Window
         }
 
         InputBox.Text = "";
-        OnAgentEvent(new AgentEvent(AgentEventKind.UserMessage, question));
+        ClearAttachedLog();
+        ClearAttachedRecording();
+        OnAgentEvent(new AgentEvent(AgentEventKind.UserMessage, display));
 
         _running = new CancellationTokenSource();
         SetRunning(true);
@@ -454,6 +470,167 @@ public partial class MainWindow : Window
             using var reg = ct.Register(() => Dispatcher.UIThread.Post(() => dialog.Close(false)));
             return await dialog.ShowDialog<bool>(this);
         });
+
+    void RefreshAttachmentBar() =>
+        AttachmentBar.IsVisible = LogChip.IsVisible || RecChip.IsVisible;
+
+    void ClearAttachedLog()
+    {
+        _hasAttachedLog = false;
+        LogChip.IsVisible = false;
+        LogChipText.Text = "";
+        RefreshAttachmentBar();
+    }
+
+    void ClearAttachedRecording()
+    {
+        _attachedRecording = null;
+        RecChip.IsVisible = false;
+        RecChipText.Text = "";
+        RefreshAttachmentBar();
+    }
+
+    async Task PickLogFileAsync()
+    {
+        if (TopLevel.GetTopLevel(this) is not { } top)
+            return;
+        var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = L.T("Vælg en logfil", "Choose a log file", "Välj en loggfil", "Velg en loggfil", "Logdatei wählen"),
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType(L.T("Logfiler", "Log files", "Loggfiler", "Loggfiler", "Logdateien")) { Patterns = ["*.log", "*.txt", "*.log.*"] },
+                FilePickerFileTypes.All,
+            ],
+        });
+        if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)
+            await AttachLogFileAsync(path);
+    }
+
+    async Task AttachLogFileAsync(string path)
+    {
+        try
+        {
+            string fileName = Path.GetFileName(path);
+            var detected = await Task.Run(() => LogReview.Recognise(LogReview.ReadFirstLines(path), fileName));
+            string key = detected?.Key ?? "other";
+            string gameName = detected?.Name ?? L.T("Logfil", "Log file", "Loggfil", "Loggfil", "Logdatei");
+            var excerpt = await Task.Run(() => LogReview.Smart(path, key, CancellationToken.None));
+
+            _logSelection.Path = path;
+            _logSelection.GameKey = key;
+            _logSelection.GameName = gameName;
+            _logSelection.Whole = false;
+            _hasAttachedLog = true;
+
+            string size = excerpt.Text.Length >= 1024 ? $"{excerpt.Text.Length / 1024.0:0} KB" : $"{excerpt.Text.Length} B";
+            string tag = detected is not null ? $" · {detected.Name}" : "";
+            LogChipText.Text = $"{fileName}{tag} ({size})";
+            LogChip.IsVisible = true;
+            RefreshAttachmentBar();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusText.Text = L.T("Logfilen kunne ikke læses: ", "Could not read the log file: ",
+                "Loggfilen kunde inte läsas: ", "Loggfilen kunne ikke leses: ", "Logdatei konnte nicht gelesen werden: ") + ex.Message;
+        }
+    }
+
+    async Task ToggleChatRecordingAsync()
+    {
+        if (_chatRecordingCts is not null)
+        {
+            _chatRecordingCts.Cancel();
+            return;
+        }
+
+        var sampler = Services.CreatePerfSampler();
+        if (sampler is null)
+            return;
+
+        _chatRecordingCts = new CancellationTokenSource();
+        var ct = _chatRecordingCts.Token;
+        ChatRecordButton.Classes.Set("accent", true);
+        ChatRecordText.Text = L.T("Stop (0:00)", "Stop (0:00)", "Stopp (0:00)", "Stopp (0:00)", "Stopp (0:00)");
+
+        PerfRecording recording;
+        try
+        {
+            var recorder = new PerfRecorder(sampler);
+            recording = await Task.Run(() => recorder.RunAsync(sample =>
+            {
+                int secs = Math.Max(0, (int)Math.Round(sample.Seconds));
+                string label = L.T($"Stop ({secs / 60}:{secs % 60:00})", $"Stop ({secs / 60}:{secs % 60:00})",
+                    $"Stopp ({secs / 60}:{secs % 60:00})", $"Stopp ({secs / 60}:{secs % 60:00})", $"Stopp ({secs / 60}:{secs % 60:00})");
+                Dispatcher.UIThread.Post(() => ChatRecordText.Text = label);
+            }, ct));
+        }
+        finally
+        {
+            _chatRecordingCts.Dispose();
+            _chatRecordingCts = null;
+            if (sampler is IDisposable d)
+                d.Dispose();
+            ChatRecordButton.Classes.Set("accent", false);
+            ChatRecordText.Text = L.T("Optag", "Record", "Spela in", "Ta opp", "Aufzeichnen");
+        }
+
+        if (recording.Samples.Count == 0)
+            return;
+
+        try { new PerfRecordingStore().Save(recording); } catch (Exception) { /* keep working even if save fails */ }
+        _attachedRecording = recording;
+
+        var summary = PerfSummary.From(recording);
+        int dur = Math.Max(1, (int)Math.Round(recording.DurationSeconds));
+        string cpu = $"CPU {summary.Cpu.Max:0}%";
+        string disk = summary.Disk is { } dk ? $" · Disk {dk.Max:0}%" : "";
+        RecChipText.Text = L.T(
+            $"Optagelse ({dur / 60}:{dur % 60:00} · {cpu}{disk})",
+            $"Recording ({dur / 60}:{dur % 60:00} · {cpu}{disk})",
+            $"Inspelning ({dur / 60}:{dur % 60:00} · {cpu}{disk})",
+            $"Opptak ({dur / 60}:{dur % 60:00} · {cpu}{disk})",
+            $"Aufzeichnung ({dur / 60}:{dur % 60:00} · {cpu}{disk})");
+        RecChip.IsVisible = true;
+        RefreshAttachmentBar();
+    }
+
+    string BuildChatQuestion(string typed)
+    {
+        var notes = new List<string>();
+        if (_hasAttachedLog && !string.IsNullOrWhiteSpace(_logSelection.Path))
+        {
+            string name = Path.GetFileName(_logSelection.Path);
+            notes.Add(L.T(
+                $"[Vedhæftet logfil: {name} — brug review_log til at læse den.]",
+                $"[Attached log file: {name} — call review_log to inspect it.]",
+                $"[Bifogad loggfil: {name} — använd review_log för att läsa den.]",
+                $"[Vedlagt loggfil: {name} — bruk review_log til å lese den.]",
+                $"[Angehängte Logdatei: {name} — rufe review_log auf, um sie zu prüfen.]"));
+        }
+        if (_attachedRecording is { } rec)
+        {
+            string id = string.IsNullOrWhiteSpace(rec.Id) ? "latest" : rec.Id;
+            notes.Add(L.T(
+                $"[Vedhæftet ydelsesoptagelse ({rec.DurationSeconds:0} s, id: {id}) — brug performance_recording til at læse den.]",
+                $"[Attached performance recording ({rec.DurationSeconds:0} s, id: {id}) — call performance_recording to inspect it.]",
+                $"[Bifogad prestandainspelning ({rec.DurationSeconds:0} s, id: {id}) — använd performance_recording för att läsa den.]",
+                $"[Vedlagt ytelsesopptak ({rec.DurationSeconds:0} s, id: {id}) — bruk performance_recording til å lese den.]",
+                $"[Angehängte Leistungsaufzeichnung ({rec.DurationSeconds:0} s, ID: {id}) — rufe performance_recording auf, um sie zu prüfen.]"));
+        }
+
+        if (typed.Length > 0)
+            return notes.Count == 0 ? typed : $"{typed}\n\n{string.Join("\n", notes)}";
+
+        string defaultPrompt = L.T(
+            "Gennemgå det jeg har vedhæftet, og fortæl enkelt hvad der er galt og hvad jeg kan gøre.",
+            "Review what I attached and explain simply what is wrong and what I can do.",
+            "Granska det jag bifogade och berätta enkelt vad som är fel och vad jag kan göra.",
+            "Gå gjennom det jeg la ved, og forklar enkelt hva som er galt og hva jeg kan gjøre.",
+            "Prüfe was ich angehängt habe und erkläre einfach, was nicht stimmt und was ich tun kann.");
+        return $"{defaultPrompt}\n\n{string.Join("\n", notes)}";
+    }
 
     /// <summary>Puts a question in the chat and sends it, as if typed. False if an investigation is running.</summary>
     bool Ask(string question)

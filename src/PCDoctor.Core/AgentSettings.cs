@@ -26,4 +26,15 @@ public sealed class AgentSettings
     /// Null until the first notice; the first check then looks back 48 hours.
     /// </summary>
     public DateTimeOffset? LastFaultSeen { get; set; }
+
+    /// <summary>
+    /// Optional home LLM proxy base URL (e.g. http://192.168.50.50:8787).
+    /// When set together with a proxy API key in the OS secret store, requests try the proxy first.
+    /// </summary>
+    public string? ProxyBaseUrl { get; set; }
+
+    /// <summary>
+    /// Model name sent to the proxy. Defaults to "antigravity" so the proxy's configured default decides.
+    /// </summary>
+    public string ProxyModel { get; set; } = "antigravity";
 }

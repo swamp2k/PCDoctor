@@ -3,4 +3,7 @@
     <ProjectReference Include="..\PCDoctor.Core\PCDoctor.Core.csproj" />
     <ProjectReference Include="..\PCDoctor.Diagnostics\PCDoctor.Diagnostics.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PCDoctor.Tests" />
+  </ItemGroup>
 </Project>

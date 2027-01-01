@@ -75,7 +75,9 @@ public sealed class ApiCallItem(PCDoctor.Storage.ApiCallSummary c, int number)
     public long Id { get; } = c.Id;
     public bool HasResponse { get; } = c.ResponseChars > 0;
     public string Text { get; } =
-        $"#{number}  {c.Time.LocalDateTime:HH:mm:ss}  {c.Seconds:0.0} s  ·  {L.T("sendt", "sent", "skickat", "sendt", "gesendet")} {Size(c.RequestChars)}" +
+        $"#{number}  {c.Time.LocalDateTime:HH:mm:ss}  {c.Seconds:0.0} s" +
+        (string.IsNullOrWhiteSpace(c.Route) ? "" : $"  [{c.Route}]") +
+        $"  ·  {L.T("sendt", "sent", "skickat", "sendt", "gesendet")} {Size(c.RequestChars)}" +
         (c.Error is null ? $", {L.T("modtaget", "received", "mottaget", "mottatt", "empfangen")} {Size(c.ResponseChars)}" : $"  ·  ⚠ {c.Error}");
 
     static string Size(int chars)

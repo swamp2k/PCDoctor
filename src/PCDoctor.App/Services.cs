@@ -62,6 +62,12 @@ static class Services
         : OperatingSystem.IsLinux() ? new LinuxPerfSampler()
         : null;
 
+    /// <summary>Captures scaled screenshots for "Show me" sessions. Returns null on unsupported systems.</summary>
+    public static IScreenCapture? CreateScreenCapture() =>
+        OperatingSystem.IsWindows() ? new WindowsScreenCapture()
+        : OperatingSystem.IsLinux() ? new LinuxScreenCapture()
+        : null;
+
     /// <summary>
     /// Starts FPS measuring for a game (Windows asks for administrator rights). Returns how to stop it and get the result,
     /// or why it did not start.
@@ -77,15 +83,25 @@ static class Services
     public static ISecretStore CreateSecretStore() =>
         OperatingSystem.IsWindows() ? new CredentialManagerStore()
         : OperatingSystem.IsLinux() ? new FileSecretStore()
-        : new EnvironmentSecretStore();
+        : new EnvironmentSecretStore("ANTHROPIC_API_KEY");
+
+    public static ISecretStore CreateProxySecretStore() =>
+        OperatingSystem.IsWindows() ? new CredentialManagerStore(CredentialManagerStore.ProxyTarget)
+        : OperatingSystem.IsLinux() ? new FileSecretStore(Path.Combine(AppPaths.DataDir, "proxy-api-key"))
+        : new EnvironmentSecretStore("PCDOCTOR_PROXY_API_KEY");
+
+    public static bool HasProxyConfigured(AgentSettings settings, ISecretStore proxySecrets) =>
+        PCDoctor.Agent.ProxyChatModel.IsValidBaseUrl(settings.ProxyBaseUrl)
+        && !string.IsNullOrWhiteSpace(proxySecrets.Read());
 
     /// <summary>Opens the conversation history and keeps the newest 100 conversations. Null if it cannot be opened.</summary>
     public static SessionStore? OpenHistory()
     {
         try
         {
-            var secrets = CreateSecretStore();
-            var store = new SessionStore(SessionStore.DefaultFile, secrets.Read);
+            var anthropicSecrets = CreateSecretStore();
+            var proxySecrets = CreateProxySecretStore();
+            var store = new SessionStore(SessionStore.DefaultFile, () => [anthropicSecrets.Read(), proxySecrets.Read()]);
             store.Prune(keep: 100);
             return store;
         }
@@ -109,10 +125,10 @@ static class Services
         File.WriteAllText(SettingsFile, JsonSerializer.Serialize(s, new JsonSerializerOptions { WriteIndented = true }));
 }
 
-/// <summary>Development fallback on other systems: reads ANTHROPIC_API_KEY, keeps writes in memory only.</summary>
-sealed class EnvironmentSecretStore : ISecretStore
+/// <summary>Development fallback on other systems: reads an env var, keeps writes in memory only.</summary>
+sealed class EnvironmentSecretStore(string envVar = "ANTHROPIC_API_KEY") : ISecretStore
 {
-    string? _value = Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY");
+    string? _value = Environment.GetEnvironmentVariable(envVar);
     public string? Read() => _value;
     public void Write(string secret) => _value = secret;
     public void Delete() => _value = null;

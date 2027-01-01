@@ -5,4 +5,10 @@ namespace PCDoctor.Core;
 /// (or the error), for the technical detail view in the history. Never holds the API key,
 /// which travels in a header, not in the body.
 /// </summary>
-public sealed record ApiExchange(DateTimeOffset Time, string Request, string? Response, double Seconds, string? Error = null);
+public sealed record ApiExchange(
+    DateTimeOffset Time,
+    string Request,
+    string? Response,
+    double Seconds,
+    string? Error = null,
+    string? Route = null);

@@ -15,7 +15,7 @@ public sealed record SessionSummary(long Id, DateTimeOffset Started, string Titl
 public sealed record StoredEvent(AgentEvent Event, PermissionMode Mode);
 
 /// <summary>One API call in the list, without the (large) bodies.</summary>
-public sealed record ApiCallSummary(long Id, DateTimeOffset Time, double Seconds, int RequestChars, int ResponseChars, string? Error);
+public sealed record ApiCallSummary(long Id, DateTimeOffset Time, double Seconds, int RequestChars, int ResponseChars, string? Error, string? Route = null);
 
 /// <summary>A whole saved conversation.</summary>
 public sealed record SessionDetail(
@@ -30,15 +30,22 @@ public sealed record SessionDetail(
 public sealed class SessionStore
 {
     readonly string _connectionString;
-    readonly Func<string?> _secret;
+    readonly Func<IEnumerable<string?>> _secrets;
 
     /// <param name="file">The database file. Created if missing.</param>
     /// <param name="secret">Returns the current API key, so it can be masked if it ever turns up in text.</param>
     public SessionStore(string file, Func<string?>? secret = null)
+        : this(file, secret is null ? () => [] : () => [secret()])
+    {
+    }
+
+    /// <param name="file">The database file. Created if missing.</param>
+    /// <param name="secrets">Returns all known API keys (e.g. Anthropic and proxy) to mask if they ever appear in text.</param>
+    public SessionStore(string file, Func<IEnumerable<string?>> secrets)
     {
         // No pooling: every call opens and closes the file, so nothing keeps it locked.
         _connectionString = new SqliteConnectionStringBuilder { DataSource = file, Pooling = false }.ToString();
-        _secret = secret ?? (() => null);
+        _secrets = secrets;
         Execute("""
             CREATE TABLE IF NOT EXISTS sessions (
                 id INTEGER PRIMARY KEY, started TEXT NOT NULL, title TEXT NOT NULL,
@@ -48,10 +55,23 @@ public sealed class SessionStore
                 kind TEXT NOT NULL, mode TEXT NOT NULL, title TEXT NOT NULL, detail TEXT);
             CREATE TABLE IF NOT EXISTS api_calls (
                 id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, time TEXT NOT NULL, seconds REAL NOT NULL,
-                request TEXT NOT NULL, response TEXT, error TEXT);
+                request TEXT NOT NULL, response TEXT, error TEXT, route TEXT);
             CREATE INDEX IF NOT EXISTS events_session ON events(session_id);
             CREATE INDEX IF NOT EXISTS api_calls_session ON api_calls(session_id);
             """);
+        EnsureRouteColumn();
+    }
+
+    void EnsureRouteColumn()
+    {
+        bool hasRoute = false;
+        Query("PRAGMA table_info(api_calls)", r =>
+        {
+            if (string.Equals(r.GetString(1), "route", StringComparison.OrdinalIgnoreCase))
+                hasRoute = true;
+        });
+        if (!hasRoute)
+            Execute("ALTER TABLE api_calls ADD COLUMN route TEXT");
     }
 
     public static string DefaultFile => Path.Combine(AppPaths.DataDir, "history.db");
@@ -82,9 +102,10 @@ public sealed class SessionStore
             ("$title", Mask(e.Title)), ("$detail", e.Detail is null ? null : Mask(e.Detail)));
 
     public void AddApiCall(long sessionId, ApiExchange x) =>
-        Execute("INSERT INTO api_calls (session_id, time, seconds, request, response, error) VALUES ($s, $time, $secs, $req, $resp, $err)",
+        Execute("INSERT INTO api_calls (session_id, time, seconds, request, response, error, route) VALUES ($s, $time, $secs, $req, $resp, $err, $route)",
             ("$s", sessionId), ("$time", Time(x.Time)), ("$secs", x.Seconds), ("$req", Mask(x.Request)),
-            ("$resp", x.Response is null ? null : Mask(x.Response)), ("$err", x.Error is null ? null : Mask(x.Error)));
+            ("$resp", x.Response is null ? null : Mask(x.Response)), ("$err", x.Error is null ? null : Mask(x.Error)),
+            ("$route", x.Route));
 
     /// <summary>Newest first.</summary>
     public IReadOnlyList<SessionSummary> ListSessions(int limit = 500)
@@ -120,8 +141,8 @@ public sealed class SessionStore
             ("$id", id));
 
         var calls = new List<ApiCallSummary>();
-        Query("SELECT id, time, seconds, length(request), coalesce(length(response), 0), error FROM api_calls WHERE session_id = $id ORDER BY id",
-            r => calls.Add(new ApiCallSummary(r.GetInt64(0), ParseTime(r.GetString(1)), r.GetDouble(2), r.GetInt32(3), r.GetInt32(4), r.IsDBNull(5) ? null : r.GetString(5))),
+        Query("SELECT id, time, seconds, length(request), coalesce(length(response), 0), error, route FROM api_calls WHERE session_id = $id ORDER BY id",
+            r => calls.Add(new ApiCallSummary(r.GetInt64(0), ParseTime(r.GetString(1)), r.GetDouble(2), r.GetInt32(3), r.GetInt32(4), r.IsDBNull(5) ? null : r.GetString(5), r.IsDBNull(6) ? null : r.GetString(6))),
             ("$id", id));
 
         return detail with { Events = events, ApiCalls = calls };
@@ -131,8 +152,8 @@ public sealed class SessionStore
     public ApiExchange? LoadApiCall(long callId)
     {
         ApiExchange? x = null;
-        Query("SELECT time, request, response, seconds, error FROM api_calls WHERE id = $id",
-            r => x = new ApiExchange(ParseTime(r.GetString(0)), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2), r.GetDouble(3), r.IsDBNull(4) ? null : r.GetString(4)),
+        Query("SELECT time, request, response, seconds, error, route FROM api_calls WHERE id = $id",
+            r => x = new ApiExchange(ParseTime(r.GetString(0)), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2), r.GetDouble(3), r.IsDBNull(4) ? null : r.GetString(4), r.IsDBNull(5) ? null : r.GetString(5)),
             ("$id", callId));
         return x;
     }
@@ -153,7 +174,13 @@ public sealed class SessionStore
             Execute("VACUUM"); // give the space back to the disk
     }
 
-    string Mask(string text) => SecretMasker.Apply(text, _secret());
+    string Mask(string text)
+    {
+        string result = SecretMasker.Apply(text);
+        foreach (string? s in _secrets())
+            result = SecretMasker.Apply(result, s);
+        return result;
+    }
 
     static string Time(DateTimeOffset t) => t.ToString("o", CultureInfo.InvariantCulture);
 

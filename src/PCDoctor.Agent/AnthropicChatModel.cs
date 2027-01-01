@@ -47,7 +47,9 @@ public sealed class AnthropicChatModel : IChatModel
     /// <summary>Called after every API call with the request and the response (or error), for the history.</summary>
     public Action<ApiExchange>? Exchanged { get; set; }
 
-    public void AddUserText(string text)
+    public void AddUserText(string text) => AddUserMessage(text, []);
+
+    public void AddUserMessage(string text, IReadOnlyList<ScreenFrame> images)
     {
         // If the previous run was stopped mid-way, every tool call still needs a result
         // before the conversation can continue.
@@ -58,6 +60,19 @@ public sealed class AnthropicChatModel : IChatModel
         {
             _pendingUser.Add(new TextBlockParam { Text = $"[PC Doctor setting changed: from now on, write all answers in {_language.PromptName()}.]" });
             _languageNoteDue = false;
+        }
+        foreach (var frame in images)
+        {
+            if (frame.JpegBytes.Length == 0)
+                continue;
+            _pendingUser.Add(new ImageBlockParam
+            {
+                Source = new Base64ImageSource
+                {
+                    Data = Convert.ToBase64String(frame.JpegBytes),
+                    MediaType = MediaType.ImageJpeg,
+                },
+            });
         }
         _pendingUser.Add(new TextBlockParam { Text = text });
     }
@@ -100,10 +115,11 @@ public sealed class AnthropicChatModel : IChatModel
         catch (Exception ex)
         {
             Exchanged?.Invoke(new ApiExchange(started, request, null, Seconds(started),
-                ex is OperationCanceledException ? L.T("Stoppet af brugeren", "Stopped by the user", "Stoppad av användaren", "Stoppet av brukeren", "Vom Benutzer gestoppt") : $"{ex.GetType().Name}: {ex.Message}"));
+                ex is OperationCanceledException ? L.T("Stoppet af brugeren", "Stopped by the user", "Stoppad av användaren", "Stoppet av brukeren", "Vom Benutzer gestoppt") : $"{ex.GetType().Name}: {ex.Message}",
+                "anthropic"));
             throw;
         }
-        Exchanged?.Invoke(new ApiExchange(started, request, SafeSerialize(response), Seconds(started)));
+        Exchanged?.Invoke(new ApiExchange(started, request, SafeSerialize(response), Seconds(started), null, "anthropic"));
 
         // Only commit to history once the call succeeded, so a cancelled call leaves no trace.
         _history.Add(userMessage);
@@ -184,13 +200,39 @@ public sealed class AnthropicChatModel : IChatModel
         try
         {
             string json = p.ToString() ?? "";
-            using var doc = JsonDocument.Parse(json);
-            JsonElement root = doc.RootElement;
-            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("BodyData", out JsonElement body))
-                root = body;
-            return JsonSerializer.Serialize(root, Readable);
+            var node = System.Text.Json.Nodes.JsonNode.Parse(json);
+            if (node is System.Text.Json.Nodes.JsonObject rootObj && rootObj.TryGetPropertyValue("BodyData", out var body) && body is not null)
+                node = body;
+            RedactBase64Images(node);
+            return node?.ToJsonString(Readable) ?? "";
         }
         catch (JsonException) { return p.ToString() ?? ""; }
         catch (Exception ex) { return $"(could not serialize: {ex.Message})"; }
+    }
+
+    /// <summary>Replaces base64 image payloads with a short placeholder so history and detail views stay small.</summary>
+    public static void RedactBase64Images(System.Text.Json.Nodes.JsonNode? node)
+    {
+        if (node is System.Text.Json.Nodes.JsonObject obj)
+        {
+            if (obj.TryGetPropertyValue("type", out var typeNode)
+                && string.Equals(typeNode?.GetValue<string>(), "base64", StringComparison.Ordinal)
+                && obj.TryGetPropertyValue("data", out var dataNode)
+                && dataNode is System.Text.Json.Nodes.JsonValue val
+                && val.TryGetValue<string>(out var raw)
+                && raw.Length > 128)
+            {
+                int kb = Math.Max(1, (raw.Length * 3 / 4 + 512) / 1024);
+                obj["data"] = $"[image base64 omitted, ~{kb} KB]";
+                return;
+            }
+            foreach (var kv in obj)
+                RedactBase64Images(kv.Value);
+        }
+        else if (node is System.Text.Json.Nodes.JsonArray arr)
+        {
+            foreach (var item in arr)
+                RedactBase64Images(item);
+        }
     }
 }

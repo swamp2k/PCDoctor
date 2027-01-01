@@ -23,6 +23,12 @@ public interface IChatModel
     void AddUserText(string text);
 
     /// <summary>
+    /// Adds a user message together with one or more screenshots from a "Show me" session.
+    /// Defaults to text-only for test doubles that do not inspect images.
+    /// </summary>
+    void AddUserMessage(string text, IReadOnlyList<ScreenFrame> images) => AddUserText(text);
+
+    /// <summary>
     /// Switch the answer language. Takes effect from the next question. History is never edited:
     /// mid-conversation, the switch is sent as a note with the next question.
     /// </summary>

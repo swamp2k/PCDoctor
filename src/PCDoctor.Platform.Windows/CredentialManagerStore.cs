@@ -6,19 +6,23 @@ using PCDoctor.Core;
 namespace PCDoctor.Platform.Windows;
 
 /// <summary>
-/// Keeps the Anthropic API key in Windows Credential Manager (Generic credential "PCDoctor:AnthropicApiKey"),
-/// tied to the current Windows user. The key is never stored in the EXE or a settings file.
+/// Keeps an API key in Windows Credential Manager (Generic credential), tied to the current Windows user.
+/// Defaults to "PCDoctor:AnthropicApiKey"; pass another target name for the proxy key.
+/// The key is never stored in the EXE or a settings file.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class CredentialManagerStore : ISecretStore
+public sealed class CredentialManagerStore(string target = CredentialManagerStore.DefaultTarget) : ISecretStore
 {
-    const string Target = "PCDoctor:AnthropicApiKey";
+    public const string DefaultTarget = "PCDoctor:AnthropicApiKey";
+    public const string ProxyTarget = "PCDoctor:ProxyApiKey";
     const int CRED_TYPE_GENERIC = 1;
     const int CRED_PERSIST_LOCAL_MACHINE = 2;
 
+    readonly string _target = target;
+
     public string? Read()
     {
-        if (!CredRead(Target, CRED_TYPE_GENERIC, 0, out IntPtr ptr))
+        if (!CredRead(_target, CRED_TYPE_GENERIC, 0, out IntPtr ptr))
             return null;
         try
         {
@@ -45,7 +49,7 @@ public sealed class CredentialManagerStore : ISecretStore
             var cred = new CREDENTIAL
             {
                 Type = CRED_TYPE_GENERIC,
-                TargetName = Target,
+                TargetName = _target,
                 CredentialBlobSize = bytes.Length,
                 CredentialBlob = blob,
                 Persist = CRED_PERSIST_LOCAL_MACHINE,
@@ -60,7 +64,7 @@ public sealed class CredentialManagerStore : ISecretStore
         }
     }
 
-    public void Delete() => CredDelete(Target, CRED_TYPE_GENERIC, 0);
+    public void Delete() => CredDelete(_target, CRED_TYPE_GENERIC, 0);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct CREDENTIAL

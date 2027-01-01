@@ -51,7 +51,7 @@ public class LanguageTests
     public void No_fixed_text_left_in_the_windows()
     {
         string app = Path.Combine(RepoRoot(), "src", "PCDoctor.App");
-        string[] sameInAllLanguages = ["PC Doctor", "CPU", "RAM", "Disk", "FPS", "Read-only", "Assisted", "YOLO", "sk-ant-…"];
+        string[] sameInAllLanguages = ["PC Doctor", "CPU", "RAM", "Disk", "FPS", "Read-only", "Assisted", "YOLO", "sk-ant-…", "http://192.168.50.50:8787", "antigravity"];
         var attribute = new Regex("""\b(Text|Content|Header|Title|ToolTip\.Tip|PlaceholderText|Label)="([^"{][^"]*)" """.Trim());
         var leftovers = Directory.GetFiles(app, "*.axaml", SearchOption.AllDirectories)
             .SelectMany(f => File.ReadAllLines(f).Select((line, i) => (File: Path.GetFileName(f), Line: i + 1, Text: line)))

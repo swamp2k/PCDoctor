@@ -103,6 +103,30 @@ public sealed class AgentLoop
                 "API-nyckeln avvisades. Kontrollera nyckeln under Inställningar.", "API-nøkkelen ble avvist. Sjekk nøkkelen under Innstillinger.",
                 "Der API-Schlüssel wurde abgelehnt. Prüfe den Schlüssel unter Einstellungen.")));
         }
+        catch (ProxyHttpException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+        {
+            report(new AgentEvent(AgentEventKind.Error, L.T("Proxy-nøglen blev afvist (HTTP " + (int)ex.StatusCode + "). Tjek proxy-indstillingerne under Indstillinger.",
+                "The proxy key was rejected (HTTP " + (int)ex.StatusCode + "). Check the proxy settings under Settings.",
+                "Proxy-nyckeln avvisades (HTTP " + (int)ex.StatusCode + "). Kontrollera proxy-inställningarna under Inställningar.",
+                "Proxy-nøkkelen ble avvist (HTTP " + (int)ex.StatusCode + "). Sjekk proxy-innstillingene under Innstillinger.",
+                "Der Proxy-Schlüssel wurde abgelehnt (HTTP " + (int)ex.StatusCode + "). Prüfe die Proxy-Einstellungen unter Einstellungen."), ex.Detail));
+        }
+        catch (ProxyHttpException ex) when (ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            report(new AgentEvent(AgentEventKind.Error, L.T("Proxy'en afviste forespørgslen (HTTP 400). Tjek model og proxy-URL under Indstillinger.",
+                "The proxy rejected the request (HTTP 400). Check the model and proxy URL under Settings.",
+                "Proxyn avvisade förfrågan (HTTP 400). Kontrollera modell och proxy-URL under Inställningar.",
+                "Proxyen avviste forespørselen (HTTP 400). Sjekk modell og proxy-URL under Innstillinger.",
+                "Der Proxy hat die Anfrage abgelehnt (HTTP 400). Prüfe Modell und Proxy-URL unter Einstellungen."), ex.Detail));
+        }
+        catch (ProxyHttpException ex)
+        {
+            report(new AgentEvent(AgentEventKind.Error, L.T($"Fejl fra hjemme-proxy'en (HTTP {(int)ex.StatusCode}).",
+                $"Error from the home proxy (HTTP {(int)ex.StatusCode}).",
+                $"Fel från hemproxyn (HTTP {(int)ex.StatusCode}).",
+                $"Feil fra hjemmeproxyen (HTTP {(int)ex.StatusCode}).",
+                $"Fehler vom Heim-Proxy (HTTP {(int)ex.StatusCode})."), ex.Detail));
+        }
         catch (AnthropicRateLimitException ex)
         {
             report(new AgentEvent(AgentEventKind.Error, L.T("For mange forespørgsler lige nu (rate limit). Vent lidt og prøv igen.",

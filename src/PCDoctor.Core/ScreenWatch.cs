@@ -28,7 +28,7 @@ public interface IScreenCapture
 }
 
 /// <summary>
-/// Everything collected during one "Show me" session: the flight recorder metrics, the 3–5 key
+/// Everything collected during one "Show me" session: the flight recorder metrics, up to 4 key
 /// screenshots selected around the problem moment, and when the user pressed "It happened".
 /// </summary>
 public sealed record WatchSessionResult(
@@ -37,15 +37,18 @@ public sealed record WatchSessionResult(
     double? MarkedSeconds,
     double DurationSeconds,
     string? PrimaryWindow,
-    int TotalFramesCaptured);
+    int TotalFramesCaptured,
+    IReadOnlyList<string>? FrameNotes = null);
 
 /// <summary>
-/// Picks 3–5 representative frames from a watch session's in-memory ring buffer so we send
-/// only the most informative moments to the model (fast, cheap, focused).
+/// Picks up to 4 representative frames from a watch session's in-memory ring buffer so we send
+/// only the most informative moments to the model (matching the proxy's 4-image limit).
 /// </summary>
 public static class WatchFrameSelector
 {
-    public const int MaxKeyFrames = 5;
+    public const int MaxKeyFrames = 4;
+    public const int MaxSingleImageBytes = 6 * 1024 * 1024; // 6 MB per image (proxy limit)
+    public const int MaxTotalImageBytes = 12 * 1024 * 1024; // 12 MB total (proxy limit)
 
     /// <summary>
     /// Chooses up to <paramref name="maxFrames"/> frames ordered chronologically:
@@ -89,7 +92,7 @@ public static class WatchFrameSelector
             chosen.Add(beforeIdx);
         }
 
-        // 5. One more frame just after the anchor (or midpoint before anchor) if space remains
+        // Fill any remaining slot if a caller asked for more than 4
         if (chosen.Count < maxFrames)
         {
             if (anchorIdx + 1 < ordered.Count && !chosen.Contains(anchorIdx + 1))
@@ -101,6 +104,56 @@ public static class WatchFrameSelector
         }
 
         return chosen.Select(i => ordered[i]).ToList();
+    }
+
+    /// <summary>
+    /// Drops empty, oversized (>6 MB each), excess (>maxFrames), or oldest frames over the 12 MB total budget
+    /// so requests stay within the proxy's image limits instead of failing.
+    /// </summary>
+    public static (IReadOnlyList<ScreenFrame> Frames, IReadOnlyList<string> Notes) EnforceSizeLimits(
+        IReadOnlyList<ScreenFrame> frames,
+        int maxFrames = MaxKeyFrames,
+        int maxSingleBytes = MaxSingleImageBytes,
+        int maxTotalBytes = MaxTotalImageBytes)
+    {
+        var kept = new List<ScreenFrame>(frames.Count);
+        var notes = new List<string>();
+
+        foreach (var frame in frames)
+        {
+            if (frame.JpegBytes.Length == 0)
+                continue;
+            if (frame.JpegBytes.Length > maxSingleBytes)
+            {
+                notes.Add(string.Format(CultureInfo.InvariantCulture,
+                    "Dropped frame at {0:0.0}s ({1:0.1} MB exceeds the {2:0.#} MB per-image limit).",
+                    frame.Seconds, frame.JpegBytes.Length / (1024.0 * 1024.0), maxSingleBytes / (1024.0 * 1024.0)));
+                continue;
+            }
+            kept.Add(frame);
+        }
+
+        while (kept.Count > maxFrames)
+        {
+            var dropped = kept[0];
+            kept.RemoveAt(0);
+            notes.Add(string.Format(CultureInfo.InvariantCulture,
+                "Dropped earliest frame at {0:0.0}s (max {1} images).",
+                dropped.Seconds, maxFrames));
+        }
+
+        long totalBytes = kept.Sum(f => (long)f.JpegBytes.Length);
+        while (totalBytes > maxTotalBytes && kept.Count > 0)
+        {
+            var dropped = kept[0];
+            kept.RemoveAt(0);
+            totalBytes -= dropped.JpegBytes.Length;
+            notes.Add(string.Format(CultureInfo.InvariantCulture,
+                "Dropped earliest frame at {0:0.0}s to stay within the {1:0.#} MB total image limit.",
+                dropped.Seconds, maxTotalBytes / (1024.0 * 1024.0)));
+        }
+
+        return (kept, notes);
     }
 
     /// <summary>
@@ -188,6 +241,13 @@ public static class WatchPromptBuilder
         else
         {
             sb.AppendLine("No screenshots were captured on this system; rely on the flight recorder metrics and your diagnostic tools.");
+        }
+
+        if (result.FrameNotes is { Count: > 0 } notes)
+        {
+            sb.AppendLine("Note about screenshots:");
+            foreach (var note in notes)
+                sb.AppendLine($"  - {note}");
         }
 
         if (summary is not null)
@@ -372,7 +432,8 @@ public sealed class WatchSession
             _frames.Clear(); // release unneeded frames from memory immediately
         }
 
-        var keyFrames = WatchFrameSelector.Select(snapshot, recording.Samples, marked);
+        var selected = WatchFrameSelector.Select(snapshot, recording.Samples, marked);
+        var (keyFrames, frameNotes) = WatchFrameSelector.EnforceSizeLimits(selected);
         string? primaryWindow = PickPrimaryWindow(keyFrames, snapshot);
 
         return new WatchSessionResult(
@@ -381,7 +442,8 @@ public sealed class WatchSession
             marked,
             endSec,
             primaryWindow,
-            total);
+            total,
+            frameNotes);
     }
 
     void TryCaptureFrame(double seconds)

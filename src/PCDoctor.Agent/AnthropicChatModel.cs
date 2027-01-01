@@ -115,10 +115,11 @@ public sealed class AnthropicChatModel : IChatModel
         catch (Exception ex)
         {
             Exchanged?.Invoke(new ApiExchange(started, request, null, Seconds(started),
-                ex is OperationCanceledException ? L.T("Stoppet af brugeren", "Stopped by the user", "Stoppad av användaren", "Stoppet av brukeren", "Vom Benutzer gestoppt") : $"{ex.GetType().Name}: {ex.Message}"));
+                ex is OperationCanceledException ? L.T("Stoppet af brugeren", "Stopped by the user", "Stoppad av användaren", "Stoppet av brukeren", "Vom Benutzer gestoppt") : $"{ex.GetType().Name}: {ex.Message}",
+                "anthropic"));
             throw;
         }
-        Exchanged?.Invoke(new ApiExchange(started, request, SafeSerialize(response), Seconds(started)));
+        Exchanged?.Invoke(new ApiExchange(started, request, SafeSerialize(response), Seconds(started), null, "anthropic"));
 
         // Only commit to history once the call succeeded, so a cancelled call leaves no trace.
         _history.Add(userMessage);

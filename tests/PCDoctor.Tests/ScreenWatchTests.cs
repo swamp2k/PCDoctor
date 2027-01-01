@@ -13,14 +13,14 @@ public class ScreenWatchTests
         new(sec, cpu, gpu, ram, 8.0, disk, "RobloxPlayerBeta", cpu, PingLost: pingLost);
 
     [Fact]
-    public void FrameSelector_anchors_on_marked_moment_and_caps_at_five_frames()
+    public void FrameSelector_anchors_on_marked_moment_and_caps_at_four_frames()
     {
         var buffer = Enumerable.Range(0, 20).Select(i => Frame(i * 2.0)).ToList(); // 0s..38s
         var samples = Enumerable.Range(0, 39).Select(i => Sample(i)).ToList();
 
         var selected = WatchFrameSelector.Select(buffer, samples, markedSeconds: 20.0);
 
-        Assert.Equal(5, selected.Count);
+        Assert.Equal(4, selected.Count);
         Assert.Contains(selected, f => f.Seconds == 20.0);
         Assert.Contains(selected, f => f.Seconds == 38.0); // final frame
         Assert.Equal(selected.OrderBy(f => f.Seconds).Select(f => f.Seconds), selected.Select(f => f.Seconds));
@@ -36,8 +36,57 @@ public class ScreenWatchTests
 
         var selected = WatchFrameSelector.Select(buffer, samples, markedSeconds: null);
 
-        Assert.Equal(5, selected.Count);
+        Assert.Equal(4, selected.Count);
         Assert.Contains(selected, f => f.Seconds == 14.0);
+    }
+
+    [Fact]
+    public void EnforceSizeLimits_drops_oversized_and_excess_frames_with_notes()
+    {
+        var small = new ScreenFrame(1.0, new byte[1024], 100, 100);
+        var tooBig = new ScreenFrame(2.0, new byte[WatchFrameSelector.MaxSingleImageBytes + 1], 100, 100);
+        var fourMb1 = new ScreenFrame(3.0, new byte[4 * 1024 * 1024], 100, 100);
+        var fourMb2 = new ScreenFrame(4.0, new byte[4 * 1024 * 1024], 100, 100);
+        var fourMb3 = new ScreenFrame(5.0, new byte[4 * 1024 * 1024], 100, 100);
+        var fourMb4 = new ScreenFrame(6.0, new byte[4 * 1024 * 1024], 100, 100);
+
+        var (kept, notes) = WatchFrameSelector.EnforceSizeLimits([small, tooBig, fourMb1, fourMb2, fourMb3, fourMb4]);
+
+        Assert.True(kept.Count <= WatchFrameSelector.MaxKeyFrames);
+        Assert.True(kept.Sum(f => (long)f.JpegBytes.Length) <= WatchFrameSelector.MaxTotalImageBytes);
+        Assert.DoesNotContain(kept, f => f.Seconds == 2.0);
+        Assert.NotEmpty(notes);
+    }
+
+    [LinuxFact]
+    public void LinuxScreenCapture_grim_uses_stdout_and_scrot_refuses_shared_tmp()
+    {
+        var grimArgs = PCDoctor.Platform.Linux.LinuxScreenCapture.BuildGrimArguments();
+        Assert.Equal("-", grimArgs[^1]);
+
+        var scrotArgs = PCDoctor.Platform.Linux.LinuxScreenCapture.BuildScrotArguments("/run/user/1000/pcdoctor-capture/f.jpg");
+        Assert.Equal("/run/user/1000/pcdoctor-capture/f.jpg", scrotArgs[^1]);
+
+        Assert.Null(PCDoctor.Platform.Linux.LinuxScreenCapture.ResolvePrivateRuntimeDir(""));
+
+        string tempRoot = Path.Combine(Path.GetTempPath(), $"pcdoctor-test-rt-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            string? resolved = PCDoctor.Platform.Linux.LinuxScreenCapture.ResolvePrivateRuntimeDir(tempRoot);
+            Assert.NotNull(resolved);
+            Assert.StartsWith(tempRoot, resolved!);
+            Assert.True(Directory.Exists(resolved));
+
+            string fakeFrame = Path.Combine(resolved!, "frame.jpg");
+            File.WriteAllBytes(fakeFrame, [1, 2, 3]);
+            PCDoctor.Platform.Linux.LinuxScreenCapture.CleanupTempFile(fakeFrame);
+            Assert.False(File.Exists(fakeFrame));
+        }
+        finally
+        {
+            try { Directory.Delete(tempRoot, recursive: true); } catch { }
+        }
     }
 
     [Fact]

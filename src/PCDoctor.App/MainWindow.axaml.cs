@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     /// <summary>Hardware / graphics card hangs Windows logged since the user last dismissed the notice.</summary>
     List<FaultIncident> _faultIncidents = [];
     readonly ISecretStore _secrets = Services.CreateSecretStore();
+    readonly ISecretStore _proxySecrets = Services.CreateProxySecretStore();
     readonly List<ITool> _tools;
     readonly LogReviewSelection _logSelection = new();
 
@@ -111,7 +112,7 @@ public partial class MainWindow : Window
             await new TextWindow(
                 L.T("Seneste API-forespørgsel (hemmeligheder skjult)", "Latest API request (secrets hidden)", "Senaste API-förfrågan (hemligheter dolda)",
                     "Siste API-forespørsel (hemmeligheter skjult)", "Letzte API-Anfrage (Geheimnisse verborgen)"),
-                _model?.LastRequestJson is { } json ? SecretMasker.Apply(json, _secrets.Read())
+                _model?.LastRequestJson is { } json ? MaskKnownSecrets(json)
                     : L.T("Ingen forespørgsel sendt endnu.", "No request sent yet.", "Ingen förfrågan skickad än.", "Ingen forespørsel sendt ennå.", "Noch keine Anfrage gesendet.")).ShowDialog(this);
 
         SetMode(PermissionMode.ReadOnly, log: false);
@@ -173,8 +174,7 @@ public partial class MainWindow : Window
         if (_running is not null)
             return null;
 
-        string? key = _secrets.Read();
-        if (string.IsNullOrWhiteSpace(key))
+        if (!HasAnyModelConfigured())
         {
             KeyBanner.IsVisible = true;
             await OpenSettingsAsync();
@@ -190,10 +190,8 @@ public partial class MainWindow : Window
                   $"Visa mig: {result.PrimaryWindow}", $"Vis meg: {result.PrimaryWindow}", $"Zeig mir: {result.PrimaryWindow}");
 
         StartSession(title);
-        var model = new AnthropicChatModel(key, _settings);
         long? sessionId = _sessionId;
-        model.Exchanged = x => SaveToHistory(store => store.AddApiCall(sessionId!.Value, x), sessionId);
-        _model = model;
+        _model = CreateChatModel(x => SaveToHistory(store => store.AddApiCall(sessionId!.Value, x), sessionId));
         var invoker = new ToolInvoker(_tools, _settings, () => _mode, ApproveAsync);
         _loop = new AgentLoop(_model, invoker, _settings);
 
@@ -331,10 +329,35 @@ public partial class MainWindow : Window
         };
     }
 
+    bool HasAnyModelConfigured() =>
+        Services.HasProxyConfigured(_settings, _proxySecrets) || !string.IsNullOrWhiteSpace(_secrets.Read());
+
+    string ActiveModelLabel() =>
+        Services.HasProxyConfigured(_settings, _proxySecrets)
+            ? $"proxy:{(string.IsNullOrWhiteSpace(_settings.ProxyModel) ? ProxyChatModel.DefaultModel : _settings.ProxyModel)}"
+            : AnthropicChatModel.ModelId;
+
+    string MaskKnownSecrets(string text) =>
+        SecretMasker.Apply(SecretMasker.Apply(text, _secrets.Read()), _proxySecrets.Read());
+
+    IChatModel CreateChatModel(Action<ApiExchange> onExchanged)
+    {
+        string? anthropicKey = _secrets.Read();
+        string? proxyKey = _proxySecrets.Read();
+        if (ProxyChatModel.IsValidBaseUrl(_settings.ProxyBaseUrl) && !string.IsNullOrWhiteSpace(proxyKey))
+        {
+            var proxy = new ProxyChatModel(_settings.ProxyBaseUrl!, proxyKey, _settings);
+            var fallback = string.IsNullOrWhiteSpace(anthropicKey) ? null : new AnthropicChatModel(anthropicKey, _settings);
+            var routed = new FallbackChatModel(proxy, fallback) { Exchanged = onExchanged };
+            return routed;
+        }
+        var direct = new AnthropicChatModel(anthropicKey ?? "", _settings) { Exchanged = onExchanged };
+        return direct;
+    }
+
     void RefreshKeyState()
     {
-        string? key = _secrets.Read();
-        KeyBanner.IsVisible = string.IsNullOrWhiteSpace(key);
+        KeyBanner.IsVisible = !HasAnyModelConfigured();
         _model = null;
         _loop = null;
     }
@@ -356,8 +379,7 @@ public partial class MainWindow : Window
         if ((typed.Length == 0 && !_hasAttachedLog && _attachedRecording is null) || _running is not null)
             return;
 
-        string? key = _secrets.Read();
-        if (string.IsNullOrWhiteSpace(key))
+        if (!HasAnyModelConfigured())
         {
             KeyBanner.IsVisible = true;
             await OpenSettingsAsync();
@@ -372,10 +394,8 @@ public partial class MainWindow : Window
 
         if (_loop is null)
         {
-            var model = new AnthropicChatModel(key, _settings);
             long? sessionId = _sessionId;
-            model.Exchanged = x => SaveToHistory(store => store.AddApiCall(sessionId!.Value, x), sessionId);
-            _model = model;
+            _model = CreateChatModel(x => SaveToHistory(store => store.AddApiCall(sessionId!.Value, x), sessionId));
             var invoker = new ToolInvoker(_tools, _settings, () => _mode, ApproveAsync);
             _loop = new AgentLoop(_model, invoker, _settings);
         }
@@ -418,21 +438,25 @@ public partial class MainWindow : Window
 
     void StartSession(string question)
     {
+        bool usingProxy = Services.HasProxyConfigured(_settings, _proxySecrets);
         string settings = System.Text.Json.JsonSerializer.Serialize(new
         {
+            route = usingProxy ? "proxy" : "anthropic",
+            proxyUrl = usingProxy ? _settings.ProxyBaseUrl : null,
+            fallbackConfigured = usingProxy && !string.IsNullOrWhiteSpace(_secrets.Read()),
             mode = ModeName(_mode),
             _settings.MaxIterations,
             _settings.ShellTimeoutSeconds,
             _settings.MaxShellTimeoutSeconds,
             _settings.MaxOutputChars,
             _settings.MaxTokens,
-            thinking = "adaptive",
-            effort = "medium",
+            thinking = usingProxy ? "none" : "adaptive",
+            effort = usingProxy ? "proxy-default" : "medium",
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
         try
         {
             _sessionId = _store?.StartSession(new SessionInfo(
-                question, AnthropicChatModel.ModelId, _settings.Language.NativeName(), settings, SessionStore.DescribeComputer()));
+                question, ActiveModelLabel(), _settings.Language.NativeName(), settings, SessionStore.DescribeComputer()));
         }
         catch (Exception) { _sessionId = null; /* history must never block a diagnosis */ }
     }
@@ -646,7 +670,7 @@ public partial class MainWindow : Window
 
     async Task OpenSettingsAsync()
     {
-        await new SettingsWindow(_settings, _secrets).ShowDialog(this);
+        await new SettingsWindow(_settings, _secrets, _proxySecrets).ShowDialog(this);
         RefreshKeyState();
     }
 
